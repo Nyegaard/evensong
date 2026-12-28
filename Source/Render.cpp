@@ -142,7 +142,7 @@ in vec2 uv; out vec4 color; uniform sampler2D picture; void main() { color = vec
 
 bool Renderer::start (juce::OpenGLContext& c)
 {
-    stop(); gl = &c; wrong.clear(); const auto build = [&] (const juce::String& f) { auto p = std::make_unique<juce::OpenGLShaderProgram> (c); if (! p->addVertexShader (kVertex) || ! p->addFragmentShader (f) || ! p->link()) { wrong = "The graphics card wouldn't take the picture: " + p->getLastError().substring (0, 400); return std::unique_ptr<juce::OpenGLShaderProgram>(); } return p; };
+    stop(); wrong.clear(); if (! c.areShadersAvailable() || juce::gl::glCreateShader == nullptr || juce::gl::glGenVertexArrays == nullptr || juce::gl::glGenFramebuffers == nullptr) { wrong = "It takes OpenGL 3.2, and this computer has an older one; a newer driver for the graphics card usually helps."; return false; } gl = &c; const auto build = [&] (const juce::String& f) { auto p = std::make_unique<juce::OpenGLShaderProgram> (c); if (! p->addVertexShader (kVertex) || ! p->addFragmentShader (f) || ! p->link()) { wrong = "The graphics card wouldn't take the picture: " + p->getLastError().substring (0, 400); return std::unique_ptr<juce::OpenGLShaderProgram>(); } return p; };
     scene = build (juce::String (kFragment1) + kFragment2); if (scene) copy = build (kCopy); if (scene == nullptr || copy == nullptr) { scene.reset(); copy.reset(); return false; }
     using namespace juce::gl; glGenVertexArrays (1, &array); glBindVertexArray (array); glGenBuffers (1, &corners); glBindBuffer (GL_ARRAY_BUFFER, corners); const float quad[] = { -1, -1, 1, -1, -1, 1, 1, 1 }; glBufferData (GL_ARRAY_BUFFER, sizeof (quad), quad, GL_STATIC_DRAW); glBindBuffer (GL_ARRAY_BUFFER, 0); glBindVertexArray (0); return true;
 }

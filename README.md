@@ -111,7 +111,7 @@ The plugin ends up in `build/Evensong_artefacts/Release`. GitHub builds and chec
   swaps, changing, rates, chant, breath, ahead, hands, room. `levels Source` measures every sound and writes `Levels.h`: **run it after any change to the engine or a
   preset**, build, then `sounds <folder>` checks them all at -18 LUFS. `say <folder> "words" note body` sings one phrase to a file.
 - `ShotTest <part> <folder>`: the real plugin and its window with a pretend host and mouse. It writes nothing outside that folder. Parts: playing, saving, song, take,
-  window, carol, midi, pictures, faces, screen, demos. `score <folder> <wav> <score>` plays a score from `demos`.
+  window, without (no graphics card), carol, midi, pictures, faces, screen, demos. `score <folder> <wav> <score>` plays a score from `demos`.
 - `HostTest <Evensong.vst3>`: the finished file, loaded as a music program does it.
 
 ## Licence and thanks

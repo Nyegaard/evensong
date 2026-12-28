@@ -17,7 +17,7 @@ concurrency:
 env:
   ENGINE1: words corners sing vowels pitch bodies balance clicks stepping endings chest
   ENGINE2: steal swaps changing rates chant breath ahead hands room
-  WINDOW: playing saving song take window carol midi
+  WINDOW: playing saving song take window without carol midi
 
 jobs:
   windows:

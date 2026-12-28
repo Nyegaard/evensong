@@ -21,7 +21,7 @@ struct Head : juce::AudioPlayHead
     double bpm = 120, ppq = 0; bool playing = false;
     juce::Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setBpm (bpm); i.setPpqPosition (ppq); i.setIsPlaying (playing); return i; }
 };
-static const double sr = 48000.0; static int fails = 0;
+static constexpr double sr = 48000.0; static int fails = 0;
 static void check (bool ok, const juce::String& what) { std::printf ("%s  %s\n", ok ? "ok  " : "FAIL", what.toRawUTF8()); std::fflush (stdout); fails += ok ? 0 : 1; }
 static void pump (int ms = 40) { juce::MessageManager::getInstance()->runDispatchLoopUntil (ms); }
 static juce::MidiMessage on (int n, float v = 0.8f) { return juce::MidiMessage::noteOn (1, n, v); }
@@ -175,6 +175,18 @@ static void screen (const juce::File& dir)
         ed.reset(); around.removeFromDesktop(); pump (100);
     }
 }
+// a computer that can't draw the choir: does the window say so, and does the rest of it still work? Once as it is here, once as if there were no card
+static void without (const juce::File& dir)
+{
+    for (const bool none : { false, true })
+    {
+        EvensongEditor::remembers = false; EvensongEditor::draws = true; EvensongEditor::noCard = none; Rig r; auto ed = std::make_unique<EvensongEditor> (r.proc); ed->setTopLeftPosition (60, 60); ed->addToDesktop (juce::ComponentPeer::windowIsTemporary); behind (*ed); ed->setVisible (true); for (int i = 0; i < 40; ++i) { r.run (0.01); pump (50); }
+        juce::String said; for (auto* l : all<juce::Label> (*ed)) if (l->isVisible() && l->getText().contains ("can't be drawn")) said = l->getText().replace ("\n", " "); const int drew = ed->pictures; std::printf ("      %s, %d pictures. %s\n", none ? "no card" : "as it is", drew, said.toRawUTF8());
+        check (none ? drew == 0 && said.isNotEmpty() : drew > 0 || said.isNotEmpty(), drew > 0 ? "the choir is drawn" : "it can't be drawn, and the window says so"); if (drew == 0) { const auto img = ed->createComponentSnapshot (ed->getLocalBounds()); writePng (dir.getChildFile (none ? "without.png" : "as-it-is.png"), img); std::set<juce::uint32> colours; for (int y = 430; y < img.getHeight(); y += 3) for (int x = 0; x < img.getWidth(); x += 3) colours.insert (img.getPixelAt (x, y).getARGB()); check (colours.size() > 100, "the knobs are there"); }
+        r.run (0.4, { on (57) }); check (r.db (r.l.size() / sr - 0.3, r.l.size() / sr) > -45, "and they sing"); press (*ed, "?"); ed.reset(); pump (50);
+    }
+    EvensongEditor::noCard = false; EvensongEditor::draws = false;
+}
 static void carol (const juce::File& dir)
 {
     Rig r; r.proc.setCurrentProgram (presetNamed ("Carol of the Bells")); r.proc.phrase = Fits; r.head.bpm = 120; r.proc.playOn = true; const int words = (int) read (r.proc.words (0).text, false).size(); int last = -1, sung = 0;
@@ -297,5 +309,5 @@ int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui; const juce::String part = argc > 1 ? argv[1] : "playing"; const juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 2 ? argv[2] : "."); dir.createDirectory(); EvensongProcessor::elsewhere = dir.getChildFile ("elsewhere"); EvensongProcessor::elsewhere.createDirectory(); EvensongProcessor::wordBook().deleteFile();      // nothing here writes into your folders
     const auto file = [&] (int i) { return juce::File::getCurrentWorkingDirectory().getChildFile (juce::String::fromUTF8 (argv[i])); }; if (part == "score" && argc > 4) score (file (3), file (4));
-    if (part == "playing") playing(); if (part == "saving") saving(); if (part == "song") song(); if (part == "take") take(); if (part == "window") window(); if (part == "pictures") pictures (dir); if (part == "faces") faces (dir); if (part == "screen") screen (dir); if (part == "demos") demos (dir); if (part == "carol") carol (dir); if (part == "midi") midi (dir); std::printf (fails == 0 ? "All good\n" : "%d failed\n", fails); return fails == 0 ? 0 : 1;
+    if (part == "playing") playing(); if (part == "saving") saving(); if (part == "song") song(); if (part == "take") take(); if (part == "window") window(); if (part == "pictures") pictures (dir); if (part == "faces") faces (dir); if (part == "screen") screen (dir); if (part == "demos") demos (dir); if (part == "without") without (dir); if (part == "carol") carol (dir); if (part == "midi") midi (dir); std::printf (fails == 0 ? "All good\n" : "%d failed\n", fails); return fails == 0 ? 0 : 1;
 }

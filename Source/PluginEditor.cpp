@@ -26,7 +26,7 @@ EvensongEditor::EvensongEditor (EvensongProcessor& p)
 EvensongEditor::~EvensongEditor() { vblank.reset(); stopTimer(); gl.detach(); presets.reset(); setLookAndFeel (nullptr); }
 
 // ------------------------------------------------------------------ the drawing side: another thread
-void EvensongEditor::newOpenGLContextCreated() { gl.setSwapInterval (0); const bool ok = renderer.start (gl); works = ok; if (! ok) { const std::lock_guard<std::mutex> l (troubleLock); trouble = renderer.trouble(); } haveFrame = false; }      // the screen sets the pace already (see frame)
+void EvensongEditor::newOpenGLContextCreated() { gl.setSwapInterval (0); const bool ok = ! noCard && renderer.start (gl); works = ok; if (! ok) { const std::lock_guard<std::mutex> l (troubleLock); trouble = noCard ? juce::String ("There is no graphics card, says the test.") : renderer.trouble(); hopeless = true; } haveFrame = false; }      // the screen sets the pace already (see frame)
 void EvensongEditor::openGLContextClosing() { renderer.stop(); works = false; }
 void EvensongEditor::renderOpenGL()
 {
@@ -47,13 +47,15 @@ void EvensongEditor::timerCallback()
 {
     sync(); presets->sync(); undoBtn.setEnabled (proc.canUndo()); redoBtn.setEnabled (proc.canRedo()); const bool on = proc.playOn.load(); playBtn.setButtonText (on ? "Stop" : "Play"); playBtn.setToggleState (on, juce::dontSendNotification);
     juce::String next = pointedAt(); if (news.isNotEmpty() && juce::Time::getMillisecondCounter() < newsUntil) next = news; if (next.isEmpty()) next = proc.about(); if (next != info) { info = next; repaint (infoArea); }
+    // no card for the picture means none for the knobs either: let go of it, and the processor draws the rest of the window
+    if (hopeless && gl.isAttached()) { vblank.reset(); gl.detach(); { const std::lock_guard<std::mutex> l (troubleLock); showTrouble (trouble); } repaint(); }
     if (++age == 60 && ! works.load() && gl.isAttached()) showTrouble (trouble); { const std::lock_guard<std::mutex> l (troubleLock); if (trouble.isNotEmpty() && ! troubleText.isVisible()) showTrouble (trouble); }
 }
 void EvensongEditor::showTrouble (const juce::String& s) { troubleText.setText ("The choir can't be drawn here. " + (s.isEmpty() ? juce::String ("The graphics card didn't answer; a newer driver usually helps.") : s) + "\nThey still sing, and everything below works.", juce::dontSendNotification); troubleText.setVisible (true); troubleText.toFront (false); }
 
 void EvensongEditor::paint (juce::Graphics& g)
 {
-    { juce::RectangleList<int> around (getLocalBounds()); around.subtract (stage.getBounds()); const juce::Graphics::ScopedSaveState keep (g); g.reduceClipRegion (around); g.fillAll (col::bg); }      // the stage itself is the graphics card's
+    if (hopeless) g.fillAll (col::bg); else { juce::RectangleList<int> around (getLocalBounds()); around.subtract (stage.getBounds()); const juce::Graphics::ScopedSaveState keep (g); g.reduceClipRegion (around); g.fillAll (col::bg); }      // the stage itself is the graphics card's
     const auto top = getLocalBounds().removeFromTop (48); g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1b1828), 0, 0, col::panel, 0, 48, false)); g.fillRect (top); g.setColour (col::line); g.drawHorizontalLine (47, 0.f, (float) getWidth()); g.drawHorizontalLine (stage.getBottom(), 0.f, (float) getWidth());
     // the name, behind a window with a candle in it
     const auto l = logoArea.toFloat(); juce::Path arch; const float x = l.getX() + 3, w = 20, y0 = l.getY() + 1, y1 = l.getBottom() - 1; arch.startNewSubPath (x, y1); arch.lineTo (x, y0 + 13); arch.quadraticTo (x + 1, y0 + 4, x + w / 2, y0); arch.quadraticTo (x + w - 1, y0 + 4, x + w, y0 + 13); arch.lineTo (x + w, y1); arch.closeSubPath(); g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3c3a78), x, y0, juce::Colour (0xff7a2f4a), x, y1, false)); g.fillPath (arch); g.setGradientFill (juce::ColourGradient (col::accent.withAlpha (0.9f), x + w / 2, y1 - 10, juce::Colours::transparentBlack, x + w / 2 + 11, y1 - 10, true)); g.fillPath (arch); g.setColour (juce::Colour (0xfffff2c8)); g.fillEllipse (x + w / 2 - 1.8f, y1 - 15, 3.6f, 8.5f); g.setColour (juce::Colour (0xffe4dccb)); g.fillRect (x + w / 2 - 1.6f, y1 - 7, 3.2f, 7.f); g.setColour (col::text.withAlpha (0.8f)); g.strokePath (arch, juce::PathStrokeType (1.3f));
