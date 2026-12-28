@@ -1,0 +1,4 @@
+sound Sanctus
+bpm 109
+phrase 32
+ring 4

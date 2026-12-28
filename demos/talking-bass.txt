@@ -1,0 +1,4 @@
+sound Talking Bass
+bpm 120
+phrase 16
+ring 2

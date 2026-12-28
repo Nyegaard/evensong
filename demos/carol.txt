@@ -1,0 +1,4 @@
+sound Carol of the Bells
+bpm 120
+phrase 48
+ring 4

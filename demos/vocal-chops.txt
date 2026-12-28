@@ -1,0 +1,4 @@
+sound Vocal Chops
+bpm 112
+phrase 16
+ring 3

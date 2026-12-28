@@ -1,0 +1,4 @@
+sound Glass Angels
+bpm 80
+phrase 16
+ring 5

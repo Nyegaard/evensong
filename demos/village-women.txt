@@ -1,0 +1,4 @@
+sound Village Women
+bpm 100
+phrase 16
+ring 3

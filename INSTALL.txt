@@ -1,0 +1,40 @@
+EVENSONG
+A choir you can type to. Every voice is worked out while you play: there are no recordings in it.
+https://github.com/Nyegaard/evensong
+
+
+WINDOWS (10 or 11, 64-bit)
+
+1. Unpack the zip first (right-click it, Extract All). Then drag the whole folder Evensong.vst3 onto the shortcut next to it,
+   "VST3 (drag Evensong.vst3 here)". Windows asks for permission, because the shortcut leads to
+       C:\Program Files\Common Files\VST3
+2. Let your music program look for new plugins. In FL Studio: Options, Manage plugins, Find installed plugins.
+
+Evensong.exe is the same choir without a music program. It isn't signed, so Windows may ask before it starts:
+More info, Run anyway.
+
+
+MAC (macOS 11 or newer, Apple's own processors and Intel)
+
+1. Drag Evensong.component onto "Components (drag Evensong.component here)" (for Logic and GarageBand), and Evensong.vst3 onto
+   "VST3 (drag Evensong.vst3 here)" (for the others). The Mac may ask for your password. The two lead to
+       /Library/Audio/Plug-Ins/Components    and    /Library/Audio/Plug-Ins/VST3
+2. Evensong isn't registered with Apple, which costs money every year, so macOS stops it at first. Tell it that you
+   trust these two, in Terminal. It asks for your password, and shows nothing while you type it:
+       sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/Components/Evensong.component
+       sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/Evensong.vst3
+3. Start your music program again.
+
+The Mac version is built and checked by a machine. Nobody has tried it on a real Mac yet.
+
+
+THEN
+Press Play in Evensong's window and step through the sounds. Or hold a chord, change it, and type words of your own.
+
+HOW DID IT GO?
+Whether it works or not, please say so, and which music program and computer you have:
+https://github.com/Nyegaard/evensong/issues
+
+
+Free software under the GNU AGPL, version 3 or later: see LICENSE and NOTICE.md. The source code of this version is at
+the address above. The music you make with it is yours.

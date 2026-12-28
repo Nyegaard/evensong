@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Builds Evensong for Windows and Mac at every change, checks it, and keeps the finished files with the run (Actions, the run, Artifacts).
+# A tag like v0.1.0 also puts them in a draft release with the text from releases/, which a person looks at and publishes.
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  ENGINE1: words corners sing vowels pitch bodies balance clicks stepping endings chest
+  ENGINE2: steal swaps changing rates chant breath ahead hands room
+  WINDOW: playing saving song take window carol midi
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build build --config Release --parallel --target Evensong_VST3 Evensong_Standalone RenderTest ShotTest HostTest
+      - name: Check the voices
+        run: Tools/check.sh build/Release/RenderTest.exe $ENGINE1
+      - name: Check the voices, the rest
+        run: Tools/check.sh build/Release/RenderTest.exe $ENGINE2
+      - name: Are all the sounds equally loud?
+        run: Tools/check.sh build/Release/RenderTest.exe sounds
+      - name: Check the plugin
+        run: Tools/check.sh build/ShotTest_artefacts/Release/ShotTest.exe $WINDOW
+      - name: Check the finished file
+        run: build/HostTest_artefacts/Release/HostTest.exe build/Evensong_artefacts/Release/VST3/Evensong.vst3
+      - name: Pack
+        run: |
+          O="out/Evensong for Windows"; A=build/Evensong_artefacts/Release; mkdir -p "$O"
+          cp -r $A/VST3/Evensong.vst3 $A/Standalone/Evensong.exe LICENSE NOTICE.md "$O/"
+          cp INSTALL.txt "$O/READ ME FIRST.txt"
+          # a shortcut to the folder it has to go to. Made here, because Windows writes the name of the computer into it
+          LINK="$(cygpath -w "$PWD/$O")\\VST3 (drag Evensong.vst3 here).lnk" powershell -NoProfile -Command '$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); $s.TargetPath = "%CommonProgramFiles%\VST3"; $s.Description = "Where music programs look for VST3 plugins"; $s.Save()'
+          test -s "$O/VST3 (drag Evensong.vst3 here).lnk"
+          cd out && 7z a -tzip Evensong-Windows.zip "Evensong for Windows"
+      - uses: actions/upload-artifact@v7
+        with: { name: Evensong-Windows, path: out/Evensong-Windows.zip, if-no-files-found: error }
+
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel 4 --target Evensong_VST3 Evensong_AU Evensong_Standalone RenderTest ShotTest HostTest
+      - name: Check the voices, on Apple's processor
+        run: Tools/check.sh build/RenderTest $ENGINE1
+      - name: Check the voices, the rest
+        run: Tools/check.sh build/RenderTest $ENGINE2
+      - name: Are all the sounds equally loud?
+        run: Tools/check.sh build/RenderTest sounds
+      - name: Check the plugin
+        run: Tools/check.sh build/ShotTest_artefacts/Release/ShotTest $WINDOW
+      - name: What does the window look like here?      # GitHub's Macs may have no graphics card to draw it with, so this one only tells
+        env: { KEEP: checked }
+        run: Tools/check.sh build/ShotTest_artefacts/Release/ShotTest pictures || true
+      - uses: actions/upload-artifact@v7
+        with: { name: Pictures-on-a-Mac, path: checked, retention-days: 5, if-no-files-found: ignore }
+      - name: Check the finished file
+        run: build/HostTest_artefacts/Release/HostTest build/Evensong_artefacts/Release/VST3/Evensong.vst3
+      - name: Sign for this machine only, and pack
+        run: |
+          O="out/Evensong for Mac"; A=build/Evensong_artefacts/Release; mkdir -p "$O"
+          ditto "$A/VST3/Evensong.vst3" "$O/Evensong.vst3"; ditto "$A/AU/Evensong.component" "$O/Evensong.component"; ditto "$A/Standalone/Evensong.app" "$O/Evensong.app"
+          for x in vst3 component app; do codesign --force --deep --sign - "$O/Evensong.$x"; codesign --verify --strict --verbose "$O/Evensong.$x"; lipo -archs "$O/Evensong.$x/Contents/MacOS/Evensong"; done
+          cp LICENSE NOTICE.md "$O/"; cp INSTALL.txt "$O/READ ME FIRST.txt"
+          # two links to the folders they have to go to, so that nobody has to look for them
+          ln -s /Library/Audio/Plug-Ins/Components "$O/Components (drag Evensong.component here)"; ln -s /Library/Audio/Plug-Ins/VST3 "$O/VST3 (drag Evensong.vst3 here)"
+          ditto -c -k --keepParent "$O" out/Evensong-Mac.zip
+      - name: Do the two links still lead there once it is unpacked?
+        run: |
+          mkdir unpacked && ditto -x -k out/Evensong-Mac.zip unpacked && ls -la "unpacked/Evensong for Mac"
+          for x in component:Components vst3:VST3; do test "$(readlink "unpacked/Evensong for Mac/${x#*:} (drag Evensong.${x%:*} here)")" = "/Library/Audio/Plug-Ins/${x#*:}"; done
+      - name: Ask Apple's own checker about the Audio Unit
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components; ditto "out/Evensong for Mac/Evensong.component" ~/Library/Audio/Plug-Ins/Components/Evensong.component
+          killall -9 AudioComponentRegistrar 2>/dev/null || true; sleep 2; auval -v aumu Evsg Pmnc
+      - uses: actions/upload-artifact@v7
+        with: { name: Evensong-Mac, path: out/Evensong-Mac.zip, if-no-files-found: error }
+      - name: Hand the checks to an Intel Mac
+        run: tar -cf checks.tar -C build RenderTest ShotTest_artefacts/Release/ShotTest
+      - uses: actions/upload-artifact@v7
+        with: { name: checks, path: checks.tar, retention-days: 1, if-no-files-found: error }
+
+  # the same files hold a half for Intel: does that one work too?
+  mac-intel:
+    needs: mac
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: checks }
+      - run: tar -xf checks.tar && sysctl -n machdep.cpu.brand_string
+      - run: Tools/check.sh ./RenderTest $ENGINE1
+      - run: Tools/check.sh ./RenderTest $ENGINE2
+      - run: Tools/check.sh ./RenderTest sounds
+      - run: Tools/check.sh ./ShotTest_artefacts/Release/ShotTest $WINDOW
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac, mac-intel]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'Evensong-*', path: files, merge-multiple: true }
+      - name: Look into the two files
+        run: |
+          ls -la files; test "$(ls files/*.zip | wc -l)" = 2
+          for f in files/*.zip; do echo "== $f"; unzip -tq "$f"; unzip -l "$f"; unzip -l "$f" | grep -q "READ ME FIRST.txt"; done
+      - name: Draft
+        env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ github.ref_name }}' }
+        run: gh release create "$TAG" files/*.zip --draft --prerelease --verify-tag --title "Evensong $TAG" --notes-file "releases/$TAG.md"

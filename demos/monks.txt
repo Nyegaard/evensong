@@ -1,0 +1,4 @@
+sound Monks
+bpm 84
+phrase 16
+ring 4
