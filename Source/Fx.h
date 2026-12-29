@@ -83,7 +83,7 @@ inline float nearer (float at, float to, float by) { return at <= 0 || std::abs 
 class Squeeze
 {
 public:
-    void prepare (double rate) { sr = rate; for (auto& c : ch) { c.lowA.set (240, 0.70710678, sr); c.lowB = c.lowA; c.restA = c.restB = c.lowA; c.midA.set (3300, 0.70710678, sr); c.midB = c.topA = c.topB = c.midA; c.lag.set (3300, 0.70710678, sr); c.turnA = c.lowA; c.turnB = c.lag; } env.fill (1e-9f); gain.fill (1); much = -1; near16 = glideBy (0.012, sr / 16); up = glideBy (0.006, sr); down = glideBy (0.13, sr); mix = -1; }
+    void prepare (double rate) { sr = rate; for (auto& c : ch) { c = {}; c.lowA.set (240, 0.70710678, sr); c.lowB = c.lowA; c.restA = c.restB = c.lowA; c.midA.set (3300, 0.70710678, sr); c.midB = c.topA = c.topB = c.midA; c.lag.set (3300, 0.70710678, sr); c.turnA = c.lowA; c.turnB = c.lag; } env.fill (1e-9f); gain.fill (1); much = -1; near16 = glideBy (0.012, sr / 16); up = glideBy (0.006, sr); down = glideBy (0.13, sr); mix = -1; }
     // heldL and heldR are a part of L and R that is wanted by itself as well: it takes the same turns and the same gains, so it can be taken away again afterwards. It has no say in the gains
     void process (float* L, float* R, float* heldL, float* heldR, bool holding, int n, float amount)      // up to 64 samples
     {
@@ -118,7 +118,7 @@ private:
 class Dirt
 {
 public:
-    void prepare (double rate) { sr = rate; for (auto& c : ch) { c.pre.set (110, 0.6, sr); c.up.reset(); c.down.reset(); c.one.reset(); c.block.set (25, 0.7, sr); } in2 = out2 = went = 1e-6f; slow = glideBy (0.12, sr); step = glideBy (0.0104, sr); mix = 0; dr = 2.2f; awake = false; }
+    void prepare (double rate) { sr = rate; for (auto& c : ch) { c = {}; c.pre.set (110, 0.6, sr); c.block.set (25, 0.7, sr); } in2 = out2 = went = 1e-6f; slow = glideBy (0.12, sr); step = glideBy (0.0104, sr); mix = 0; dr = 2.2f; awake = false; }
     void process (float* L, float* R, int n, float amount)
     {
         if (amount < 0.001f && mix < 0.001f) { awake = false; return; } if (! awake) { awake = true; for (auto& c : ch) { c.pre.reset(); c.block.reset(); c.up.reset(); c.down.reset(); c.one.reset(); } in2 = out2 = went = 1e-9f; mix = 0; dr = 2.2f; }
@@ -141,7 +141,7 @@ private:
 class Echo
 {
 public:
-    void prepare (double rate) { sr = rate; for (auto& c : ch) { c.line.prepare ((int) (4.2 * sr)); c.lp.set (6000, 0.6, sr); c.hp.set (220, 0.6, sr); } len = was = 0; fade = 1; duck = 0; step = glideBy (0.021, sr); }
+    void prepare (double rate) { sr = rate; for (auto& c : ch) { c.line.prepare ((int) (4.2 * sr)); c.lp = c.hp = {}; c.lp.set (6000, 0.6, sr); c.hp.set (220, 0.6, sr); } len = was = 0; fade = 1; level = duck = 0; step = glideBy (0.021, sr); }
     void clear() { for (auto& c : ch) { c.line.reset(); c.lp.reset(); c.hp.reset(); } level = duck = 0; }
     void process (float* L, float* R, float* roomL, float* roomR, int n, float mix, double seconds, float back, float tone, float room)
     {
@@ -179,7 +179,7 @@ public:
     void prepare (double rate)
     {
         sr = rate; for (auto& l : line) l.prepare ((int) (0.24 * sr) + 64); for (auto& c : diff) for (auto& d : c) d.prepare ((int) (0.03 * sr) + 64); for (auto& p : pre) p.prepare ((int) (0.2 * sr)); for (auto& s : shift) s.prepare ((int) (0.25 * sr));
-        for (size_t c = 0; c < 2; ++c) { cut[c].set (130, 0.6, sr); shimHigh[c].set (500, 0.6, sr); shimLow[c].set (7500, 0.6, sr); } for (int i = 0; i < kLines; ++i) { turn[(size_t) i] = (float) i * 0.618034f; turn[(size_t) i] -= std::floor (turn[(size_t) i]); pace[(size_t) i] = (float) ((0.11 + 0.037 * i) * 32 / sr); } lp.fill (0); bass.fill (0); off.fill (0); step.fill (0); place = -1; tick = 0; head = 0; lastL = lastR = 0; quiet = 1; shimStep = glideBy (0.042, sr);
+        for (size_t c = 0; c < 2; ++c) { cut[c] = shimHigh[c] = shimLow[c] = {}; cut[c].set (130, 0.6, sr); shimHigh[c].set (500, 0.6, sr); shimLow[c].set (7500, 0.6, sr); } for (int i = 0; i < kLines; ++i) { turn[(size_t) i] = (float) i * 0.618034f; turn[(size_t) i] -= std::floor (turn[(size_t) i]); pace[(size_t) i] = (float) ((0.11 + 0.037 * i) * 32 / sr); } lp.fill (0); bass.fill (0); off.fill (0); step.fill (0); place = -1; tick = 0; head = 0; lastL = lastR = 0; quiet = 1; shimStep = glideBy (0.042, sr);
     }
     void clear() { for (auto& l : line) l.reset(); for (auto& c : diff) for (auto& d : c) d.reset(); for (auto& p : pre) p.reset(); for (auto& s : shift) s.reset(); for (auto* f : { &cut, &shimHigh, &shimLow }) for (auto& q : *f) q.reset(); lp.fill (0); bass.fill (0); lastL = lastR = 0; }      // nobody has made a sound in here yet
     void set (int newPlace, float tail)
