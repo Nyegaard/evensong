@@ -82,17 +82,25 @@ jobs:
           ditto "$A/VST3/Evensong.vst3" "$O/Evensong.vst3"; ditto "$A/AU/Evensong.component" "$O/Evensong.component"; ditto "$A/Standalone/Evensong.app" "$O/Evensong.app"
           for x in vst3 component app; do codesign --force --deep --sign - "$O/Evensong.$x"; codesign --verify --strict --verbose "$O/Evensong.$x"; lipo -archs "$O/Evensong.$x/Contents/MacOS/Evensong"; done
           cp LICENSE NOTICE.md "$O/"; cp INSTALL.txt "$O/READ ME FIRST.txt"
-          # two links to the folders they have to go to, so that nobody has to look for them
-          ln -s /Library/Audio/Plug-Ins/Components "$O/Components (drag Evensong.component here)"; ln -s /Library/Audio/Plug-Ins/VST3 "$O/VST3 (drag Evensong.vst3 here)"
+          cp Tools/install-mac.sh "$O/install.sh"
           ditto -c -k --keepParent "$O" out/Evensong-Mac.zip
-      - name: Do the two links still lead there once it is unpacked?
+      - name: Unpack and install it, the way a person would
         run: |
-          mkdir unpacked && ditto -x -k out/Evensong-Mac.zip unpacked && ls -la "unpacked/Evensong for Mac"
-          for x in component:Components vst3:VST3; do test "$(readlink "unpacked/Evensong for Mac/${x#*:} (drag Evensong.${x%:*} here)")" = "/Library/Audio/Plug-Ins/${x#*:}"; done
-      - name: Ask Apple's own checker about the Audio Unit
-        run: |
-          mkdir -p ~/Library/Audio/Plug-Ins/Components; ditto "out/Evensong for Mac/Evensong.component" ~/Library/Audio/Plug-Ins/Components/Evensong.component
-          killall -9 AudioComponentRegistrar 2>/dev/null || true; sleep 2; auval -v aumu Evsg Pmnc
+          set -o pipefail; mkdir unpacked && ditto -x -k out/Evensong-Mac.zip unpacked && ls -la "unpacked/Evensong for Mac"
+          F="unpacked/Evensong for Mac"; P=~/Library/Audio/Plug-Ins
+          xattr -wr com.apple.quarantine "0083;00000000;Safari;" "$F"        # as a browser marks what it fetched
+          xattr -r "$F" | grep -q quarantine
+          sh "$F/install.sh" | tee first.txt
+          if grep -q -e "older Evensong" -e "still block" -e "hasn't yet" first.txt; then exit 1; fi
+          for x in VST3/Evensong.vst3 Components/Evensong.component; do diff -r "$F/${x#*/}" "$P/$x"; codesign --verify --strict "$P/$x"; done
+          if xattr -r "$P/VST3/Evensong.vst3" "$P/Components/Evensong.component" "$F/Evensong.app" | grep quarantine; then exit 1; fi
+          # once more, over the first one, and with an old one in the folder for everybody
+          sudo mkdir -p /Library/Audio/Plug-Ins/VST3/Evensong.vst3
+          sh "$F/install.sh" | tee second.txt; grep -q "sudo rm -r /Library/Audio/Plug-Ins/VST3/Evensong.vst3$" second.txt
+          sudo rm -r /Library/Audio/Plug-Ins/VST3/Evensong.vst3
+          diff -r "$F/Evensong.vst3" "$P/VST3/Evensong.vst3"
+      - name: Ask Apple's own checker about the Audio Unit that was installed
+        run: auval -v aumu Evsg Pmnc
       - uses: actions/upload-artifact@v7
         with: { name: Evensong-Mac, path: out/Evensong-Mac.zip, if-no-files-found: error }
       - name: Hand the checks to an Intel Mac

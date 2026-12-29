@@ -16,16 +16,18 @@ More info, Run anyway.
 
 MAC (macOS 11 or newer, Apple's own processors and Intel)
 
-1. Drag Evensong.component onto "Components (drag Evensong.component here)" (for Logic and GarageBand), and Evensong.vst3 onto
-   "VST3 (drag Evensong.vst3 here)" (for the others). The Mac may ask for your password. The two lead to
-       /Library/Audio/Plug-Ins/Components    and    /Library/Audio/Plug-Ins/VST3
-2. Evensong isn't registered with Apple, which costs money every year, so macOS stops it at first. Tell it that you
-   trust these two, in Terminal. It asks for your password, and shows nothing while you type it:
-       sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/Components/Evensong.component
-       sudo xattr -dr com.apple.quarantine /Library/Audio/Plug-Ins/VST3/Evensong.vst3
-3. Start your music program again.
+1. Open Terminal. Type  sh  and a space, drag the file install.sh from this folder into the Terminal window, and press Return.
+   If the Mac asks whether Terminal may look into your Downloads folder, say yes: that is where the files are.
+   It copies Evensong.vst3 and Evensong.component to your own plug-in folder, so it needs no password:
+       Library/Audio/Plug-Ins    in your home folder
+   Evensong isn't registered with Apple, which costs money every year, so macOS would block it. The script takes the
+   "downloaded" mark off these files. It is short: open it in a text editor first if you like.
+2. Let your music program look for new plugins, or start it again. Logic and GarageBand use the Audio Unit, most others the VST3.
 
-The Mac version is built and checked by a machine. Nobody has tried it on a real Mac yet.
+Evensong.app is the same choir without a music program. Open it after step 1.
+To remove Evensong, delete Evensong.vst3 and Evensong.component from the folders VST3 and Components in that plug-in folder.
+
+The Mac version is built and checked by GitHub's Macs, not by hand, so how it goes on yours is well worth telling.
 
 
 THEN
