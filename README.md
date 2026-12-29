@@ -9,8 +9,8 @@ and slide between all of it.
 
 **[Hear it](https://nyegaard.github.io/evensong/)** · **[Download](https://github.com/Nyegaard/evensong/releases)**
 
-This is an early version. On Windows it has been used in FL Studio; the Mac version is built and checked by a machine and nobody has tried it on a
-real Mac yet. If you try it, please [say how it went](https://github.com/Nyegaard/evensong/issues).
+This is an early version. On Windows it has been used in FL Studio, and on a Mac in Bitwig, on an M4 Pro. Other Macs and music programs are untried.
+If you try it, please [say how it went](https://github.com/Nyegaard/evensong/issues).
 
 ## What you need
 
